@@ -3,10 +3,12 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+from app.observability import add_observability
 from app.repository import TaskRepository
 from app.service import TaskService
 
 app = FastAPI(title="Task API")
+add_observability(app)
 service = TaskService(TaskRepository())
 
 

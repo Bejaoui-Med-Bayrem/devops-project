@@ -25,3 +25,8 @@ def test_empty_title_is_rejected():
 
 def test_delete_unknown_task():
     assert client.delete("/tasks/999").status_code == 404
+
+
+def test_metrics_count_requests():
+    client.get("/health")
+    assert 'path="/health",status="200"' in client.get("/metrics").text
