@@ -1,0 +1,52 @@
+name: CI/CD
+
+on: [push]
+
+env:
+  IMAGE: ghcr.io/bejaoui-med-bayrem/devops-project
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest
+      - name: SAST (Bandit)
+        run: |
+          pip install bandit==1.9.4
+          bandit -r app
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+      - name: Start the API
+        run: |
+          docker run -d --name api -p 8000:8000 "$IMAGE:latest"
+          curl --retry 10 --retry-delay 2 --retry-all-errors -f http://localhost:8000/health
+      - name: DAST (OWASP ZAP)
+        run: |
+          mkdir zap
+          chmod 777 zap
+          docker run --network host -v "$PWD/zap:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py -t http://localhost:8000/openapi.json -f openapi -r zap-report.html -I
+      - name: Save the DAST report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: zap-report
+          path: zap/zap-report.html
+      - name: Publish image
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push --all-tags "$IMAGE"
