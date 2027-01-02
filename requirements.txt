@@ -1,0 +1,4 @@
+fastapi==0.170.9
+uvicorn==0.55.0
+opentelemetry-sdk==1.46.2
+prometheus-client==0.27.0
